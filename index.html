@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>遊戲數據分析與預測系統 v5.1 (穩定版)</title>
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --text-color: #dcdcdc;
+            --header-color: #ffffff;
+            --primary-color: #007acc;
+            --border-color: #3c3c3c;
+            --table-header-bg: #2a2d2e;
+            --table-row-hover: #3a3d3e;
+            --ai-guide-bg: #252526;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 24px;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .container { max-width: 1200px; margin: auto; }
+        h1, h2 { 
+            color: var(--header-color);
+            border-bottom: 1px solid var(--primary-color);
+            padding-bottom: 12px;
+            margin-top: 48px;
+        }
+        h1 { font-size: 2.5em; border: none; text-align: center; margin-top: 0; margin-bottom: 48px; }
+        textarea {
+            width: 100%;
+            background-color: #2a2d2e;
+            color: var(--text-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 12px;
+            box-sizing: border-box;
+            font-family: 'Menlo', 'Consolas', monospace;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 16px;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease;
+        }
+        button:hover { background-color: #005a9e; }
+        button:active { transform: scale(0.98); }
+        .section { 
+            margin-top: 40px; 
+            padding: 24px;
+            background-color: #252526;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+        .status { margin: 24px 0; padding: 16px; border-radius: 6px; display: none; text-align: center; }
+        .status.success { background-color: #38714f; color: white; }
+        .status.error { background-color: #8B0000; color: white; }
+        .status.info { background-color: #005a9e; color: white; }
+        .table-container { overflow-x: auto; margin-top: 20px; }
+        .visual-grid-container {
+            overflow-x: auto;
+            margin-top: 20px;
+            position: relative;
+        }
+        .visual-grid-table {
+            width: auto;
+            min-width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        .visual-grid-table .fixed-col {
+            position: sticky;
+            left: 0;
+            z-index: 2;
+            background-color: var(--table-header-bg);
+            border-right: 2px solid var(--primary-color);
+        }
+        .visual-grid-table th.fixed-col {
+            background-color: var(--table-header-bg);
+            z-index: 3;
+        }
+        .visual-grid-table td.fixed-col {
+            background-color: #1a1d1e;
+            font-weight: bold;
+        }
+        .consecutive-death {
+            position: relative;
+        }
+        .consecutive-death.fill-left {
+            background: linear-gradient(to right, transparent 0%, transparent 25%, #8B0000 25%, #8B0000 100%) !important;
+        }
+        .consecutive-death.fill-right {
+            background: linear-gradient(to right, #8B0000 0%, #8B0000 75%, transparent 75%, transparent 100%) !important;
+        }
+        .consecutive-death.fill-full {
+            background: #8B0000 !important;
+        }
+        .consecutive-death::after {
+            content: "🔥";
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            font-size: 12px;
+        }
+        .grid-cell {
+            font-family: monospace;
+            font-size: 12px;
+            text-align: center;
+            padding: 4px !important;
+            line-height: 1.2;
+        }
+        .visual-grid-table th,
+        .visual-grid-table td {
+            padding: 6px !important;
+            font-size: 12px;
+        }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+        th, td { border: 1px solid var(--border-color); padding: 8px; text-align: center; font-size: 14px; }
+        th { background-color: var(--table-header-bg); color: var(--header-color); font-weight: 600; }
+        tbody tr:hover { background-color: var(--table-row-hover); }
+        #aiGuideResult { margin-top: 24px; padding: 24px; background-color: var(--ai-guide-bg); border: 1px solid var(--border-color); border-radius: 8px; display: none; }
+        #aiGuideResult h1, #aiGuideResult h2, #aiGuideResult h3 { margin-top: 24px; padding-bottom: 8px; }
+        #aiGuideResult code { background-color: #333; padding: 3px 6px; border-radius: 4px; }
+        #aiGuideResult pre { background-color: #2a2d2e; padding: 16px; border-radius: 6px; overflow-x: auto; }
+        #aiGuideResult blockquote { border-left: 4px solid var(--primary-color); padding-left: 16px; margin-left: 0; color: #ccc; }
+        .loader { border: 5px solid #f3f3f3; border-top: 5px solid var(--primary-color); border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 30px auto; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .button-group { display: flex; flex-wrap: wrap; gap: 12px; }
+        .recency-indicator {
+            margin-top: 4px;
+            font-size: 12px;
+            color: #9cdcfe;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>遊戲數據分析與預測系統 v5.1 (穩定版)</h1>
+        <div id="statusMessage" class="status"></div>
+
+        <div class="section">
+            <h2>第一步：賽後覆盤與新增</h2>
+            <p>一局遊戲結束後，將該局**完整**的遊戲結果貼在下方，AI 將會進行覆盤，並將數據納入資料庫。</p>
+            <textarea id="resultInput" rows="10" placeholder="在此貼上單局的完整遊戲結果..."></textarea>
+            <button id="analyzeButton">新增賽果並啟動覆盤</button>
+        </div>
+
+        <div class="section">
+            <h2>第二步：戰前預測</h2>
+            <p>新局開始後，將該局的「格數分佈」貼在下方，點擊按鈕，AI 將為您生成本局的專屬預測。</p>
+            <textarea id="layoutInput" rows="5" placeholder="在此貼上新一局的格數分佈..."></textarea>
+            <button id="predictButton">生成新局預測</button>
+        </div>
+
+        <div id="aiGuideLoader" class="loader"></div>
+        <div id="aiGuideResult"></div>
+
+        <hr style="margin-top: 50px; border-color: var(--border-color);">
+
+        <h2>歷史數據總覽</h2>
+        <div class="section">
+            <h2>數據篩選器</h2>
+            <p>選擇要分析的數據時間範圍。所有圖表將會自動更新。</p>
+            <button class="filter-btn active" data-filter="all">顯示全部數據</button>
+            <button class="filter-btn" data-filter="24-hours">只顯示近24小時數據</button>
+        </div>
+        <div class="section" id="data-tables">
+            <h2 id="gridTitle">視覺化對比總圖 (0 局)</h2>
+            <div class="visual-grid-container"><table id="visualGrid" class="visual-grid-table"></table></div>
+            <h2 id="byTilesTitle">死亡格位置機率總覽表 (按總格數) (0 行樣本)</h2>
+            <div class="table-container"><table id="statsByTiles"></table></div>
+            <h2 id="byRowTitle">逐行死亡格機率總覽表 (最終格式, 25-1行) (0 局樣本)</h2>
+            <div class="table-container"><table id="statsByRow"></table></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            const elements = {
+                layoutInput: document.getElementById('layoutInput'),
+                predictButton: document.getElementById('predictButton'),
+                resultInput: document.getElementById('resultInput'),
+                analyzeButton: document.getElementById('analyzeButton'),
+                statusMessage: document.getElementById('statusMessage'),
+                filterButtons: document.querySelectorAll('.filter-btn'),
+                aiGuideLoader: document.getElementById('aiGuideLoader'),
+                aiGuideResult: document.getElementById('aiGuideResult'),
+                dataTables: document.getElementById('data-tables'),
+            };
+
+            const API_URL = 'http://localhost:3000';
+            let currentFilter = 'all';
+
+            async function loadAndRender(filter = 'all') {
+                showStatus('正在從雲端資料庫載入歷史數據...', 'info');
+                elements.dataTables.style.display = 'none';
+                try {
+                    const response = await fetch(`${API_URL}/games?filter=${filter}`);
+                    if (!response.ok) throw new Error('伺服器連線失敗。');
+                    const games = await response.json();
+                    renderAllTables(games);
+                    elements.dataTables.style.display = 'block';
+                    showStatus(`成功載入 ${games.length} 局數據。`, 'success');
+                } catch (error) {
+                    showStatus(`載入數據失敗: ${error.message}。請確認後端伺服器是否已運行。`, 'error');
+                    renderAllTables([]);
+                }
+            }
+
+            elements.predictButton.addEventListener('click', () => {
+                const layoutText = elements.layoutInput.value;
+                if (!layoutText.trim()) { showStatus('錯誤：請貼上新局的格數分佈。', 'error'); return; }
+                performAiAction('/api/predict-layout', { layout: layoutText }, '生成預測');
+            });
+
+            elements.analyzeButton.addEventListener('click', async () => {
+                const resultText = elements.resultInput.value;
+                if (!resultText.trim()) { showStatus('錯誤：請貼上遊戲結果。', 'error'); return; }
+                await performAiAction('/api/analyze-result', { result: resultText }, '覆盤分析');
+                elements.resultInput.value = '';
+                await loadAndRender(currentFilter);
+            });
+
+            async function performAiAction(endpoint, body, actionName) {
+                elements.aiGuideLoader.style.display = 'block';
+                elements.aiGuideResult.style.display = 'none';
+                elements.aiGuideResult.innerHTML = '';
+                showStatus(`AI 正在執行 ${actionName}...`, 'info');
+                try {
+                    const response = await fetch(API_URL + endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                    if (!response.ok) { const err = await response.json(); throw new Error(err.error || 'AI 伺服器發生未知錯誤。'); }
+                    const aiResponse = await response.json();
+                    const flowResult = aiResponse?.result && typeof aiResponse.result === 'object' && aiResponse.result.result !== undefined
+                        ? aiResponse.result.result
+                        : aiResponse.result;
+                    if (typeof flowResult !== 'string') {
+                        throw new Error('AI 回傳格式異常，請稍後再試。');
+                    }
+                    elements.aiGuideResult.innerHTML = marked.parse(flowResult);
+                    elements.aiGuideResult.style.display = 'block';
+                    showStatus(`${actionName} 已完成！`, 'success');
+                } catch (error) {
+                    showStatus(`執行 ${actionName} 失敗: ${error.message}`, 'error');
+                    elements.aiGuideResult.innerHTML = `<p style="color: #ff6b6b;">失敗: ${error.message}</p>`;
+                    elements.aiGuideResult.style.display = 'block';
+                } finally {
+                    elements.aiGuideLoader.style.display = 'none';
+                }
+            }
+
+            elements.filterButtons.forEach(button => {
+                button.addEventListener('click', async () => {
+                    elements.filterButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    currentFilter = button.dataset.filter;
+                    await loadAndRender(currentFilter);
+                });
+            });
+            
+            function showStatus(message, type) {
+                elements.statusMessage.textContent = message;
+                elements.statusMessage.className = `status ${type}`;
+                elements.statusMessage.style.display = 'block';
+                setTimeout(() => { elements.statusMessage.style.display = 'none'; }, 8000);
+            }
+            
+            function renderAllTables(games) {
+                renderVisualGrid(games);
+                renderStatsByTiles(games);
+                renderStatsByRow(games);
+            }
+
+            function renderVisualGrid(games) {
+                const table = document.getElementById('visualGrid');
+                document.getElementById('gridTitle').textContent = `視覺化對比總圖 (${games.length} 局)`;
+                table.innerHTML = '';
+                if (games.length === 0) return;
+                
+                // 創建表頭
+                const thead = table.createTHead();
+                const headerRow = thead.insertRow();
+                let th = document.createElement('th');
+                th.textContent = '行數';
+                th.className = 'fixed-col'; // 固定列
+                headerRow.appendChild(th);
+                games.forEach((_, index) => {
+                    th = document.createElement('th');
+                    th.textContent = `第 ${index + 1} 組`;
+                    headerRow.appendChild(th);
+                });
+                
+                // 預先計算連續死亡位置
+                const consecutiveGroups = [];
+                // 只計算前10行的連續群組
+                for (let i = 0; i < 10; i++) {
+                    consecutiveGroups[i] = [];
+                    for (let gameIndex = 0; gameIndex < games.length; gameIndex++) {
+                        const currentDeath = games[gameIndex].deathTiles[i];
+                        
+                        // 檢查與前一局是否相同
+                        if (gameIndex > 0 && games[gameIndex - 1].deathTiles[i] === currentDeath) {
+                            // 如果前一局也是連續的，延續群組
+                            if (consecutiveGroups[i].length > 0 && 
+                                consecutiveGroups[i][consecutiveGroups[i].length - 1].includes(gameIndex - 1)) {
+                                consecutiveGroups[i][consecutiveGroups[i].length - 1].push(gameIndex);
+                            } else {
+                                // 開始新的連續群組
+                                consecutiveGroups[i].push([gameIndex - 1, gameIndex]);
+                            }
+                        }
+                        
+                        // 檢查與後一局是否相同
+                        if (gameIndex < games.length - 1 && games[gameIndex + 1].deathTiles[i] === currentDeath) {
+                            // 如果還沒有包含在群組中，檢查是否需要創建新群組
+                            let foundInGroup = false;
+                            for (let group of consecutiveGroups[i]) {
+                                if (group.includes(gameIndex)) {
+                                    foundInGroup = true;
+                                    if (!group.includes(gameIndex + 1)) {
+                                        group.push(gameIndex + 1);
+                                    }
+                                    break;
+                                }
+                            }
+                            if (!foundInGroup) {
+                                consecutiveGroups[i].push([gameIndex, gameIndex + 1]);
+                            }
+                        }
+                    }
+                }
+
+                const tbody = table.createTBody();
+                for (let i = 9; i >= 0; i--) {
+                    const row = tbody.insertRow();
+                    const rowNumberCell = row.insertCell();
+                    rowNumberCell.textContent = i + 1;
+                    rowNumberCell.className = 'fixed-col'; // 固定列
+                    
+                    games.forEach((game, gameIndex) => {
+                        const cell = row.insertCell();
+                        cell.className = 'grid-cell';
+                        const total = game.totalTiles[i];
+                        const death = game.deathTiles[i];
+                        
+                        // 檢查當前位置是否在連續群組中
+                        let isConsecutive = false;
+                        let consecutiveInfo = '';
+                        let positionInGroup = -1;
+                        let groupSize = 0;
+                        
+                        for (let group of consecutiveGroups[i]) {
+                            if (group.includes(gameIndex)) {
+                                isConsecutive = true;
+                                positionInGroup = group.indexOf(gameIndex);
+                                groupSize = group.length;
+                                const groupNumbers = group.map(idx => `第${idx + 1}組`).join('、');
+                                consecutiveInfo = `${groupNumbers}在第${i + 1}行都死於位置${death}`;
+                                break;
+                            }
+                        }
+                        
+                        if (isConsecutive) {
+                            cell.classList.add('consecutive-death');
+                            
+                            // 根據在群組中的位置決定填充方式
+                            if (groupSize === 2) {
+                                // 只有兩個：第一個左側填充，第二個右側填充
+                                if (positionInGroup === 0) {
+                                    cell.classList.add('fill-left');
+                                    cell.setAttribute('data-debug', 'fill-left');
+                                } else {
+                                    cell.classList.add('fill-right');
+                                    cell.setAttribute('data-debug', 'fill-right');
+                                }
+                            } else if (groupSize >= 3) {
+                                // 三個以上：第一個左側，最後一個右側，中間全填充
+                                if (positionInGroup === 0) {
+                                    cell.classList.add('fill-left');
+                                    cell.setAttribute('data-debug', 'fill-left');
+                                } else if (positionInGroup === groupSize - 1) {
+                                    cell.classList.add('fill-right');
+                                    cell.setAttribute('data-debug', 'fill-right');
+                                } else {
+                                    cell.classList.add('fill-full');
+                                    cell.setAttribute('data-debug', 'fill-full');
+                                }
+                            }
+                            
+                            cell.title = consecutiveInfo + ` (${cell.getAttribute('data-debug')})`;
+                        }
+                        
+                        let representation = '';
+                        for (let k = 1; k <= total; k++) {
+                            representation += (k === death) ? '■' : '□';
+                        }
+                        cell.textContent = representation;
+                    });
+                }
+            }
+
+            function renderStatsByTiles(games) {
+                const table = document.getElementById('statsByTiles');
+                document.getElementById('byTilesTitle').textContent = `死亡格位置機率總覽表 (按總格數) (${games.reduce((sum, game) => sum + game.totalTiles.length, 0)} 行樣本)`;
+                table.innerHTML = '';
+                if (games.length === 0) return;
+                const stats = {};
+                const possibleTiles = [3, 4, 5, 6, 7];
+                games.forEach(game => {
+                    for (let i = 0; i < 25; i++) {
+                        const total = game.totalTiles[i];
+                        const death = game.deathTiles[i];
+                        if (!stats[total]) stats[total] = { counts: {}, total: 0 };
+                        stats[total].total++;
+                        stats[total].counts[death] = (stats[total].counts[death] || 0) + 1;
+                    }
+                });
+                const thead = table.createTHead();
+                const headerRow = thead.insertRow();
+                let th = document.createElement('th');
+                th.textContent = '位置';
+                headerRow.appendChild(th);
+                possibleTiles.forEach(tileCount => {
+                    th = document.createElement('th');
+                    const count = stats[tileCount] ? stats[tileCount].total : 0;
+                    th.textContent = `${tileCount} 格 (共 ${count} 次)`;
+                    headerRow.appendChild(th);
+                });
+                const tbody = table.createTBody();
+                for (let pos = 1; pos <= 7; pos++) {
+                    const row = tbody.insertRow();
+                    let cell = row.insertCell();
+                    cell.textContent = pos;
+                    possibleTiles.forEach(tileCount => {
+                        cell = row.insertCell();
+                        if (pos > tileCount) {
+                            cell.textContent = '-';
+                        } else {
+                            const total = stats[tileCount] ? stats[tileCount].total : 0;
+                            const count = (stats[tileCount] && stats[tileCount].counts[pos]) ? stats[tileCount].counts[pos] : 0;
+                            const percentage = total > 0 ? (count / total * 100) : 0;
+                            cell.textContent = `${percentage.toFixed(1)}%`;
+                             if (percentage >= 40) cell.className = 'hotspot-high';
+                            else if (percentage >= 30) cell.className = 'hotspot-mid';
+                            else if (percentage <= 5 && total > 15) cell.className = 'coldspot';
+                        }
+                    });
+                }
+            }
+            
+            function renderStatsByRow(games) {
+                const table = document.getElementById('statsByRow');
+                document.getElementById('byRowTitle').textContent = `逐行死亡格機率總覽表 (第1-10行) (${games.length} 局樣本)`;
+                table.innerHTML = '';
+                if (games.length === 0) return;
+                const stats = Array(10).fill(null).map(() => ({ counts: {}, available: {} }));
+                const recencyCounters = Array(10).fill(null).map(() => ({}));
+                games.forEach(game => {
+                    for (let i = 0; i < 10; i++) {
+                        const rowRecency = recencyCounters[i];
+                        for (const posKey in rowRecency) {
+                            if (Object.prototype.hasOwnProperty.call(rowRecency, posKey)) {
+                                rowRecency[posKey] += 1;
+                            }
+                        }
+                        const total = game.totalTiles[i];
+                        const death = game.deathTiles[i];
+                        if (Number.isInteger(death) && death > 0 && death <= 7) {
+                            stats[i].counts[death] = (stats[i].counts[death] || 0) + 1;
+                            rowRecency[death] = 0;
+                        }
+                        if (Number.isInteger(total) && total > 0) {
+                            for (let j = 1; j <= total; j++) {
+                                stats[i].available[j] = (stats[i].available[j] || 0) + 1;
+                            }
+                        }
+                    }
+                });
+                const thead = table.createTHead();
+                const headerRow = thead.insertRow();
+                let th = document.createElement('th');
+                th.textContent = '行數';
+                headerRow.appendChild(th);
+                for(let i = 1; i <= 7; i++) {
+                    th = document.createElement('th');
+                    th.textContent = `位置 ${i}`;
+                    headerRow.appendChild(th);
+                }
+                const tbody = table.createTBody();
+                for (let i = 9; i >= 0; i--) {
+                    const row = tbody.insertRow();
+                    let cell = row.insertCell();
+                    cell.textContent = i + 1;
+                    for (let pos = 1; pos <= 7; pos++) {
+                        cell = row.insertCell();
+                        const totalAvailable = stats[i].available[pos] || 0;
+                        if (totalAvailable === 0) {
+                            cell.textContent = '-';
+                        } else {
+                            const count = stats[i].counts[pos] || 0;
+                            const percentage = (count / totalAvailable * 100);
+                            const recencyValue = recencyCounters[i][pos];
+                            const recencyLabel = recencyValue === undefined ? '-' : `+${recencyValue}`;
+                            const statsText = `${count} / ${totalAvailable} : ${percentage.toFixed(1)}%`;
+                            cell.innerHTML = `<div>${statsText}</div><div class="recency-indicator">${recencyLabel}</div>`;
+                            if (percentage >= 40) cell.className = 'hotspot-high';
+                            else if (percentage >= 30) cell.className = 'hotspot-mid';
+                            else if (percentage <= 5 && totalAvailable >= 10) cell.className = 'coldspot';
+                        }
+                    }
+                }
+            }
+
+            // Initial data load
+            loadAndRender(currentFilter);
+        });
+    </script>
+</body>
+</html>
